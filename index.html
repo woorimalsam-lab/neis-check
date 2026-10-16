@@ -8,10 +8,11 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>2026학년도 나이스 학교생활기록부 기재 점검 시스템</title>
-  <!-- Google Fonts: Outfit & Noto Sans KR -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- 글꼴: 강원교육 서체(강원특별자치도교육청 배포, 공공누리 제1유형) -->
+  <link rel="preload" href="fonts/modu-light-a.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/modu-bold-a.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/teunteun-regular-a.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/gangwon-fonts.css">
   <!-- SheetJS CDN for client-side Excel parsing -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -20,8 +21,37 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Outfit', 'Noto Sans KR', sans-serif;
+      font-family: var(--font-body);
     }
+
+    /* 글꼴 역할: 본문(모두체) · 제목(튼튼체) · 손글씨 포인트(새음체) · 서명(현옥샘체) */
+    :root {
+      --font-fallback: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+      --font-body: 'GangwonEduModu', var(--font-fallback);
+      --font-title: 'GangwonEduTeunteun', 'GangwonEduModu', var(--font-fallback);
+      --font-hand: 'GangwonEduSaeeum', 'GangwonEduModu', var(--font-fallback);
+      --font-sign: 'GangwonEduHyeonok', 'GangwonEduModu', var(--font-fallback);
+    }
+    /* 제목류: 튼튼체 (한 가지 굵기라 굵기 합성 없이 표시) */
+    .logo-title, .mobile-topbar .mobile-title, header h1, .card-title, .report-stat-value,
+    #visitor-today, #visitor-total, #modal-student-name {
+      font-family: var(--font-title);
+      font-weight: 400 !important;
+      letter-spacing: -0.2px;
+    }
+    /* 손글씨 포인트: 새음체(작은 글자보다 조금 크게) */
+    .logo-subtitle, .header-tagline, .issue-item.success .issue-header {
+      font-family: var(--font-hand);
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+    .logo-subtitle { font-size: 14px !important; }
+    .header-tagline { font-size: 17px !important; }
+    .issue-item.success .issue-header { font-size: 18px; }
+    /* 메뉴·항목·버튼처럼 작은 UI 글자는 모두체 Bold로 또렷하게 */
+    .nav-item, .category-item, button, .lib-filter-btn, .lib-row-btn, label, th { font-weight: 600 !important; }
+    /* 서명: 현옥샘체 */
+    .made-by { font-family: var(--font-sign); font-weight: 400 !important; font-size: 16px !important; letter-spacing: 0.5px; }
 
     /* 테마 변수 — 기본(다크) */
     :root {
@@ -1299,8 +1329,9 @@
     <div class="sidebar-footer">
       <div>Ver 2.7.0 (엑셀업로드)</div>
       <div style="margin-top: 4px;">교사용</div>
-      <div style="margin-top: 8px; color: var(--text-faint); font-size: 10px; font-weight: 600;">Made by 김수연</div>
+      <div class="made-by" style="margin-top: 8px; color: var(--text-muted); font-size: 10px; font-weight: 600;">Made by 김수연</div>
       <div style="margin-top: 2px; color: var(--text-faint); font-size: 10px; font-weight: 600;">woorimalsam@gmail.com</div>
+      <div style="margin-top: 6px; color: var(--text-faint); font-size: 9px;">글꼴: 강원교육체(강원특별자치도교육청)</div>
     </div>
   </div>
 
@@ -1309,7 +1340,7 @@
     <header>
       <div>
         <h1 style="font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">학교생활기록부 점검</h1>
-        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">나이스 입력 전 맞춤법, 글자 수, 금지어, 유사도를 자율 점검하세요.</p>
+        <p class="header-tagline" style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">나이스 입력 전 맞춤법, 글자 수, 금지어, 유사도를 자율 점검하세요.</p>
       </div>
 
     </header>
