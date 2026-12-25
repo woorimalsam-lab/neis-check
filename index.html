@@ -467,6 +467,64 @@
       outline-offset: 2px;
     }
 
+    /* 초안이 있는 항목 표시 점 + 키보드 포커스 표시 */
+    .category-item.has-draft .category-badge { margin-left: auto; }
+    .category-item.has-draft::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--success);
+      margin-left: 6px;
+      flex-shrink: 0;
+    }
+
+    .category-item:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    /* 모바일 하단 요약 바: 점검 탭에서만, 820px 이하에서만 표시 */
+    .mini-status { display: none; }
+
+    @media (max-width: 820px) {
+      /* 항목 선택: 세로 목록 대신 가로로 넘기는 칩으로 바꿔 편집기를 위로 올림 */
+      .category-list {
+        flex-direction: row;
+        overflow-x: auto;
+        gap: 8px;
+        padding-bottom: 4px;
+        scrollbar-width: thin;
+      }
+      .category-item {
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+
+      .mini-status {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 50;
+        display: none;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        background: var(--bg-card);
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-main);
+      }
+      body[data-tab="inspector"] .mini-status { display: flex; }
+      body[data-tab="inspector"] .main-content { padding-bottom: 72px; }
+      .mini-status .ok { color: var(--success); }
+      .mini-status .warn { color: #f59e0b; }
+      .mini-status .danger { color: #ef4444; }
+    }
+
     /* Analysis Report Panel */
     .report-panel {
       display: flex;
@@ -1223,7 +1281,7 @@
 
     /* 태블릿: 항목 선택 + 본문 2단을 1단으로 */
     @media (max-width: 1024px) {
-      .dashboard-grid { grid-template-columns: 1fr; }
+      .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
     }
 
     /* 모바일/소형 태블릿: 사이드바를 슬라이드 드로어로 전환 */
@@ -1388,6 +1446,11 @@
 
   <!-- Main Panel -->
   <div class="main-content">
+    <!-- 모바일 하단 요약: 입력 중에도 바이트와 경고 수를 바로 확인 -->
+    <div id="mini-status" class="mini-status" aria-live="polite">
+      <span id="mini-bytes">바이트: 0 / 1500</span>
+      <span id="mini-issues">경고 0건</span>
+    </div>
     <header>
       <div>
         <h1 style="font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">학교생활기록부 점검</h1>
@@ -1454,6 +1517,7 @@
             <div class="editor-toolbar">
               <span id="draft-status" class="draft-status" aria-live="polite"></span>
               <div class="editor-actions">
+                <button type="button" id="editor-undo-btn" class="editor-action-btn" hidden>↩ 되돌리기</button>
                 <button type="button" id="editor-copy-btn" class="editor-action-btn">📋 복사</button>
                 <button type="button" id="editor-clear-btn" class="editor-action-btn danger">🗑 비우기</button>
               </div>
@@ -3071,6 +3135,7 @@
       if (editor.value.trim() === "") localStorage.removeItem(key);
       else localStorage.setItem(key, editor.value);
       setDraftStatus(editor.value.trim() === "" ? "" : `임시저장됨 · ${new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`);
+      refreshDraftMarkers();
     }
 
     function setDraftStatus(message) {
@@ -3096,14 +3161,55 @@
       setDraftStatus(copied ? "클립보드에 복사됨" : "복사에 실패했습니다. 직접 선택해 복사해 주세요");
     }
 
+    // 비우기 직후 15초 동안만 되돌리기 가능 (입력이 시작되거나 항목을 바꾸면 취소)
+    let clearUndo = null;
+    let clearUndoTimer = null;
+
     function clearEditorText() {
       const editor = document.getElementById("editor");
       if (!editor || editor.value === "") return;
       if (!confirm("입력한 내용을 모두 지울까요? 이 항목의 임시저장도 함께 삭제됩니다.")) return;
+      clearUndo = { category: currentCategory, text: editor.value };
       editor.value = "";
       saveCurrentText();
       triggerAnalysis();
       editor.focus();
+      showUndoButton(true);
+    }
+
+    function showUndoButton(show) {
+      const btn = document.getElementById("editor-undo-btn");
+      if (!btn) return;
+      clearTimeout(clearUndoTimer);
+      btn.hidden = !show;
+      if (show) {
+        clearUndoTimer = setTimeout(() => { clearUndo = null; btn.hidden = true; }, 15000);
+      }
+    }
+
+    function resetUndo() {
+      clearUndo = null;
+      showUndoButton(false);
+    }
+
+    function undoEditorClear() {
+      const editor = document.getElementById("editor");
+      if (!editor || !clearUndo) return;
+      if (clearUndo.category !== currentCategory) { resetUndo(); return; }
+      editor.value = clearUndo.text;
+      clearUndo = null;
+      saveCurrentText();
+      triggerAnalysis();
+      showUndoButton(false);
+      setDraftStatus("되돌렸습니다");
+    }
+
+    // 임시저장된 초안이 있는 항목에 초록 점을 표시한다
+    function refreshDraftMarkers() {
+      document.querySelectorAll(".category-item").forEach(item => {
+        const saved = localStorage.getItem(`inspector_draft_${item.dataset.category}`);
+        item.classList.toggle("has-draft", !!(saved && saved.trim()));
+      });
     }
 
     function loadCurrentText() {
@@ -3122,6 +3228,9 @@
     function initTabs() {
       const navItems = document.querySelectorAll(".nav-item");
       const tabContents = document.querySelectorAll(".tab-content");
+      // 현재 탭을 body에 기록해 두면 CSS에서 탭별 표시(예: 모바일 하단 요약 바)를 제어할 수 있다
+      const initial = document.querySelector(".nav-item.active");
+      if (initial) document.body.dataset.tab = initial.dataset.tab;
 
       navItems.forEach(item => {
         item.addEventListener("click", () => {
@@ -3129,17 +3238,41 @@
           tabContents.forEach(content => content.classList.remove("active"));
 
           item.classList.add("active");
+          document.body.dataset.tab = item.dataset.tab;
           const activeTab = document.getElementById(`tab-${item.dataset.tab}`);
           if (activeTab) activeTab.classList.add("active");
         });
       });
     }
 
+    // 모바일 하단 요약 바에 바이트와 경고 수를 같은 값으로 보여준다
+    function updateMiniStatus(byteCount, maxByte) {
+      const bytesEl = document.getElementById("mini-bytes");
+      const issuesEl = document.getElementById("mini-issues");
+      const issueCountEl = document.getElementById("issue-count");
+      if (!bytesEl || !issuesEl || !issueCountEl) return;
+      const issues = parseInt(issueCountEl.textContent, 10) || 0;
+      bytesEl.textContent = `바이트: ${byteCount} / ${maxByte}`;
+      issuesEl.textContent = `경고 ${issues}건`;
+      bytesEl.className = byteCount > maxByte ? "danger" : (byteCount > maxByte * 0.9 ? "warn" : "ok");
+      issuesEl.className = issues > 0 ? "warn" : "ok";
+    }
+
     function initCategorySelector() {
       const categoryItems = document.querySelectorAll(".category-item");
       categoryItems.forEach(item => {
+        // 키보드로도 항목을 고를 수 있게 한다 (Tab으로 이동, Enter/Space로 선택)
+        item.tabIndex = 0;
+        item.setAttribute("role", "button");
+        item.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            item.click();
+          }
+        });
         item.addEventListener("click", () => {
           saveCurrentText(); // 전환 전 현재 항목 초안 저장
+          resetUndo();
           categoryItems.forEach(cat => cat.classList.remove("active"));
           item.classList.add("active");
           currentCategory = item.dataset.category;
@@ -3150,6 +3283,7 @@
         });
       });
       updateChecklist(currentCategory);
+      refreshDraftMarkers();
     }
 
     function updateChecklist(category) {
@@ -3194,13 +3328,16 @@
     function initEditor() {
       const editor = document.getElementById("editor");
       editor.addEventListener("input", () => {
+        if (clearUndo) resetUndo(); // 새로 입력하면 되돌리기는 취소
         saveCurrentText();
         triggerAnalysis();
       });
       const copyBtn = document.getElementById("editor-copy-btn");
       const clearBtn = document.getElementById("editor-clear-btn");
+      const undoBtn = document.getElementById("editor-undo-btn");
       if (copyBtn) copyBtn.addEventListener("click", copyEditorText);
       if (clearBtn) clearBtn.addEventListener("click", clearEditorText);
+      if (undoBtn) undoBtn.addEventListener("click", undoEditorClear);
       loadCurrentText();
     }
 
@@ -3234,6 +3371,7 @@
       }
 
       analyzeIssues(text, byteCount, config, "issue-list", "issue-count");
+      updateMiniStatus(byteCount, config.maxByte);
     }
 
     function escapeHtmlText(s) {
