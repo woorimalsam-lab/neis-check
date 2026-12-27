@@ -1219,6 +1219,12 @@
     tr.content-row td { padding-top: 0 !important; }
     .modal-highlight { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; max-height: 150px; overflow: auto; font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; color: var(--text-main); }
     .modal-highlight:empty { display: none; }
+    /* 편집기 아래 실시간 점검 대상 미리보기 */
+    .editor-highlight-wrap { margin-top: 16px; }
+    .editor-highlight-title { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+    .editor-highlight { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 14px; max-height: 160px; overflow-y: auto; font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; color: var(--text-main); }
+    .editor-highlight:empty::before { content: "내용을 입력하면 점검 대상이 색으로 표시됩니다."; color: var(--text-faint); }
+    .editor-highlight-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; font-size: 12px; color: var(--text-muted); }
 
     /* Modal Overlay for details editing */
     .modal-overlay {
@@ -1512,6 +1518,17 @@
               </div>
               <div class="gauge-bar-bg">
                 <div id="gauge-fill" class="gauge-bar-fill"></div>
+              </div>
+            </div>
+            <!-- 점검 대상 미리보기: 입력 내용에서 금지어·대체어·명사형·맞춤법 의심 표현을 색으로 표시 -->
+            <div class="editor-highlight-wrap">
+              <div class="editor-highlight-title">🔍 점검 대상 미리보기</div>
+              <div id="editor-highlight" class="editor-highlight"></div>
+              <div class="editor-highlight-legend">
+                <span><mark class="hl-banned">금지어(삭제 권장)</mark></span>
+                <span><mark class="hl-replace">대체 권장 표현</mark></span>
+                <span><mark class="hl-ending">명사형 어미 필요</mark></span>
+                <span><mark class="hl-spell">맞춤법 의심</mark></span>
               </div>
             </div>
             <div class="editor-toolbar">
@@ -3370,6 +3387,10 @@
         byteStatus.className = byteCount > config.maxByte * 0.9 ? "report-stat-value warning" : "report-stat-value success";
       }
 
+      // 점검 대상 강조 미리보기 갱신
+      const editorHighlight = document.getElementById("editor-highlight");
+      if (editorHighlight) editorHighlight.innerHTML = buildHighlightedHTML(text);
+
       analyzeIssues(text, byteCount, config, "issue-list", "issue-count");
       updateMiniStatus(byteCount, config.maxByte);
     }
@@ -3804,7 +3825,97 @@
       "와함께": ["와 함께", SPELL_REASONS.sp2],
       "과함께": ["과 함께", SPELL_REASONS.sp2],
       "뿐만아니라": ["뿐만 아니라", SPELL_REASONS.sp2],
-      "그럼에도불구하고": ["그럼에도 불구하고", SPELL_REASONS.sp2]
+      "그럼에도불구하고": ["그럼에도 불구하고", SPELL_REASONS.sp2],
+      // 공통 맞춤법 추가 (shimwon 사전 동기화)
+      "안되요": ["안 돼요", ""],
+      "안됀": ["안 된", ""],
+      "할께": ["할게", ""],
+      "할꺼": ["할 거", ""],
+      "이예요": ["이에요", ""],
+      "있읍니다": ["있습니다", ""],
+      "없읍니다": ["없습니다", ""],
+      "어떻해": ["어떻게", "'어떻해'는 잘못된 표기로, '어떻게' 또는 '어떡해'로 적습니다."],
+      "높혔": ["높였", "사동 표현은 '높이다→높였다'가 맞습니다. ('높히다'는 잘못된 표기)"],
+      "맞출수": ["맞출 수", "의존명사 '수'는 앞말과 띄어 씁니다. (한글 맞춤법 제42항)"],
+      "되어지": ["되", "'-되어지다'는 이중 피동 표현입니다. '-되다'로 충분합니다."],
+      "분석 할 수": ["분석할 수", "관형사형 어미 '-ㄹ'은 용언 어간에 붙여 씁니다."],
+      "대 하여": ["대하여", "'대하여'는 한 단어이므로 붙여 씁니다."],
+      "것 이다": ["것이다", "서술격 조사 '이다'는 앞말에 붙여 씁니다."],
+      "닥달": ["닦달", ""],
+      "끼여들": ["끼어들", ""],
+      "성취률": ["성취율", ""],
+      "이수률": ["이수율", ""],
+      "깊숙히": ["깊숙이", ""],
+      "나날히": ["나날이", ""],
+      "왠걸": ["웬걸", ""],
+      "뇌졸증": ["뇌졸중", ""],
+      "구렛나루": ["구레나룻", ""],
+      "뒤치닥거리": ["뒤치다꺼리", ""],
+      "참가률": ["참가율", ""],
+      "감소률": ["감소율", ""],
+      "선호률": ["선호율", ""],
+      "출연률": ["출연율", ""],
+      "실업율": ["실업률", ""],
+      "참석율": ["참석률", ""],
+      "향상율": ["향상률", ""],
+      "오답율": ["오답률", ""],
+      "경쟁율": ["경쟁률", ""],
+      "시청율": ["시청률", ""],
+      "적중율": ["적중률", ""],
+      "득점율": ["득점률", ""],
+      "완성율": ["완성률", ""],
+      "세스템": ["시스템", "'시스템(system)'의 오타입니다. 외래어 표기법상 '시스템'이 맞습니다."],
+      "시스탬": ["시스템", "'시스템(system)'의 오타입니다. 외래어 표기법상 '시스템'이 맞습니다."],
+      "비급혀": ["비급여", "'비급여(非給與)'의 오타입니다."],
+      "급혀": ["급여", "'급여(給與)'의 오타입니다."],
+      "취야 계층": ["취약 계층", "'취약(脆弱) 계층'의 오타입니다."],
+      "취야계층": ["취약계층", "'취약(脆弱) 계층'의 오타입니다."],
+      "취야점": ["취약점", "'취약점(脆弱點)'의 오타입니다."],
+      "환경 오엽": ["환경 오염", "'오염(汚染)'의 오타입니다."],
+      "오엽 물질": ["오염 물질", "'오염(汚染)'의 오타입니다."],
+      "파트너쉽": ["파트너십", ""],
+      "로보트": ["로봇", ""],
+      "악세사리": ["액세서리", ""],
+      "악세서리": ["액세서리", ""],
+      "플래쉬": ["플래시", ""],
+      "스케쥴": ["스케줄", ""],
+      "바베큐": ["바비큐", ""],
+      "쥬스": ["주스", ""],
+      "넌센스": ["난센스", ""],
+      "리모콘": ["리모컨", ""],
+      "밧데리": ["배터리", ""],
+      "앙케이트": ["앙케트", ""],
+      "데뷰": ["데뷔", ""],
+      "까페": ["카페", ""],
+      "초콜렛": ["초콜릿", ""],
+      "쵸콜릿": ["초콜릿", ""],
+      "메뉴얼": ["매뉴얼", ""],
+      "레크레이션": ["레크리에이션", ""],
+      "에어콘": ["에어컨", ""],
+      "텔레비젼": ["텔레비전", ""],
+      "디지탈": ["디지털", ""],
+      "부페": ["뷔페", ""],
+      "컨셉트": ["콘셉트", ""],
+      "까스": ["가스", ""],
+      "담궈": ["담가", ""],
+      "담궜": ["담갔", ""],
+      "잠궈": ["잠가", ""],
+      "잠궜": ["잠갔", ""],
+      "치뤄": ["치러", ""],
+      "삼가해": ["삼가", ""],
+      "찌게": ["찌개", ""],
+      "육계장": ["육개장", ""],
+      "옛부터": ["예부터", ""],
+      "우뢰": ["우레", ""],
+      "윗층": ["위층", ""],
+      "웃도리": ["윗도리", ""],
+      "아뭏든": ["아무튼", ""],
+      "떡볶기": ["떡볶이", ""],
+      "꾸준이": ["꾸준히", ""],
+      "솔직이": ["솔직히", ""],
+      "나란이": ["나란히", ""],
+      "각별이": ["각별히", ""],
+      "간곡이": ["간곡히", ""],
     };
     // 동형어 오탐 방지 게이트 — false를 반환하면 해당 위치는 맞춤법 오류로 보지 않음
     const SPELL_GATES = {
@@ -3984,7 +4095,18 @@
       } else {
         issueCountEl.textContent = `${issues.length} 건`;
         issueCountEl.className = `report-stat-value ${issues.some(i => i.type === 'danger') ? 'danger' : 'warning'}`;
-        
+
+        // 맞춤법 오류가 있으면 '모두 교정' 버튼을 목록 맨 위에 제공
+        const spellCount = issues.filter(i => i.spellFix).length;
+        if (spellCount >= 1) {
+          const bar = document.createElement("div");
+          bar.className = "issue-item warning";
+          bar.style.cssText = "background-color: rgba(14,165,233,0.12); border-left: 4px solid #0ea5e9; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;";
+          bar.innerHTML = `<span style="font-weight:700;">🔤 맞춤법 오류 ${spellCount}건</span>`
+            + `<button class="issue-replace-btn" style="background-color:#0ea5e9;" onclick="fixAllSpelling()">✨ 맞춤법 모두 교정</button>`;
+          issueList.appendChild(bar);
+        }
+
         issues.forEach(issue => {
           const div = document.createElement("div");
           div.className = `issue-item ${issue.type}`;
@@ -4043,6 +4165,23 @@
       } else {
         const editor = document.getElementById("editor");
         editor.value = replaceValidOccurrences(editor.value, target, replacement);
+        saveCurrentText();
+        triggerAnalysis();
+      }
+    };
+
+    // 감지된 맞춤법 오류를 한 번에 교정한다. 각 오표기는 유효한 위치에서만 바꾼다(replaceValidOccurrences).
+    window.fixAllSpelling = function() {
+      const activeModal = document.getElementById("modal-overlay").classList.contains("active");
+      const field = activeModal ? document.getElementById("modal-textarea") : document.getElementById("editor");
+      const fixes = new Map();
+      findSpellingMatches(field.value).forEach(m => { if (!fixes.has(m.wrong)) fixes.set(m.wrong, m.right); });
+      let text = field.value;
+      fixes.forEach((right, wrong) => { text = replaceValidOccurrences(text, wrong, right); });
+      field.value = text;
+      if (activeModal) {
+        triggerModalAnalysis();
+      } else {
         saveCurrentText();
         triggerAnalysis();
       }
