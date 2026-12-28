@@ -825,6 +825,19 @@
     }
 
     /* ── 자료실 리스트 뷰 ── */
+    .lib-search {
+      flex: 1 1 220px;
+      min-width: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      outline: none;
+    }
+    .lib-search:focus { border-color: #0ea5e9; }
+
     .lib-list {
       display: flex;
       flex-direction: column;
@@ -1443,7 +1456,7 @@
     </div>
 
     <div class="sidebar-footer">
-      <div>Ver 2.8.0 (나이스 원본 엑셀 지원)</div>
+      <div>Ver 2.9.0 (금지어 일괄 대체 · 맞춤법 사유 · 자료 검색)</div>
       <div style="margin-top: 4px;">교사용</div>
       <div class="made-by" style="margin-top: 8px; color: var(--text-muted); font-size: 10px; font-weight: 600;">Made by 심원고 김수연</div>
       <div style="margin-top: 2px; color: var(--text-faint); font-size: 10px; font-weight: 600;">woorimalsam@gmail.com</div>
@@ -1981,6 +1994,7 @@
         <button class="lib-filter-btn active" data-cat="all">전체</button>
         <button class="lib-filter-btn" data-cat="file">자료 파일</button>
         <button class="lib-filter-btn" data-cat="web">외부 링크</button>
+        <input type="search" id="lib-search" class="lib-search" placeholder="자료 제목·설명 검색" aria-label="자료 검색">
       </div>
 
       <!-- List View -->
@@ -3595,6 +3609,13 @@
     // 본문에 해당 금지어의 '유효한' 출현이 하나라도 있는지
     // 본문의 유효한 금지어/대체어 위치 목록. 더 긴 항목 안에 포함된 짧은 항목은 제외한다
     // (예: '카카오톡' 안의 '카카오', '구글 클래스룸' 안의 '구글').
+    // 금지어의 자동 대체어를 돌려준다. 대학명·수상 등 중요 항목이나 '기재 불가'는 null(삭제 대상).
+    function getBannedReplacement(word, alt) {
+      const cleanAlt = alt.split("|")[0];
+      const isCritical = ["대회", "수상", "특허", "논문", "어학연수", "부모", "기재 불가"].some(w => word.includes(w) || cleanAlt.includes(w));
+      return (!isCritical && cleanAlt !== "기재 불가") ? cleanAlt : null;
+    }
+
     function findBannedMatches(text) {
       const found = [];
       Object.keys(BANNED_WORDS).forEach(banned => {
@@ -3766,7 +3787,10 @@
       loan: "외래어 표기법에 따른 표기입니다.",
       dwae: "'돼'는 '되어'의 준말입니다. '되어'를 넣어 자연스러우면 '돼'로 적습니다.",
       sp: "'수·것' 같은 의존 명사는 앞말과 띄어 적습니다(한글 맞춤법 제42항).",
-      sp2: "단어와 단어 사이는 띄어 적습니다(조사만 앞말에 붙여 씁니다)."
+      sp2: "단어와 단어 사이는 띄어 적습니다(조사만 앞말에 붙여 씁니다).",
+      ge: "'-ㄹ게'는 예사소리로 적는 어미입니다. '-ㄹ께'처럼 된소리로 적지 않습니다.",
+      ieyo: "'이다'의 활용형은 '이에요'로 적습니다. '이예요'는 표준 표기가 아닙니다.",
+      sumnida: "'-습니다'가 표준 표기입니다. '-읍니다'로 적지 않습니다.",
     };
     // 교체 단어 사전 — "잘못된 표기": [올바른 표기, 수정 이유]
     // 항목 추가는 이 사전에 한 줄만 넣으면 됩니다.
@@ -3895,13 +3919,13 @@
       "뿐만아니라": ["뿐만 아니라", SPELL_REASONS.sp2],
       "그럼에도불구하고": ["그럼에도 불구하고", SPELL_REASONS.sp2],
       // 공통 맞춤법 추가 (shimwon 사전 동기화)
-      "안되요": ["안 돼요", ""],
-      "안됀": ["안 된", ""],
-      "할께": ["할게", ""],
-      "할꺼": ["할 거", ""],
-      "이예요": ["이에요", ""],
-      "있읍니다": ["있습니다", ""],
-      "없읍니다": ["없습니다", ""],
+      "안되요": ["안 돼요", "'돼'는 '되어'의 준말입니다. '되어'를 넣어 자연스러우면 '돼'로 적습니다."],
+      "안됀": ["안 된", "단어와 단어 사이는 띄어 적습니다(조사만 앞말에 붙여 씁니다)."],
+      "할께": ["할게", "'-ㄹ게'는 예사소리로 적는 어미입니다. '-ㄹ께'처럼 된소리로 적지 않습니다."],
+      "할꺼": ["할 거", "'수·것' 같은 의존 명사는 앞말과 띄어 적습니다(한글 맞춤법 제42항)."],
+      "이예요": ["이에요", "'이다'의 활용형은 '이에요'로 적습니다. '이예요'는 표준 표기가 아닙니다."],
+      "있읍니다": ["있습니다", "'-습니다'가 표준 표기입니다. '-읍니다'로 적지 않습니다."],
+      "없읍니다": ["없습니다", "'-습니다'가 표준 표기입니다. '-읍니다'로 적지 않습니다."],
       "어떻해": ["어떻게", "'어떻해'는 잘못된 표기로, '어떻게' 또는 '어떡해'로 적습니다."],
       "높혔": ["높였", "사동 표현은 '높이다→높였다'가 맞습니다. ('높히다'는 잘못된 표기)"],
       "맞출수": ["맞출 수", "의존명사 '수'는 앞말과 띄어 씁니다. (한글 맞춤법 제42항)"],
@@ -3909,29 +3933,29 @@
       "분석 할 수": ["분석할 수", "관형사형 어미 '-ㄹ'은 용언 어간에 붙여 씁니다."],
       "대 하여": ["대하여", "'대하여'는 한 단어이므로 붙여 씁니다."],
       "것 이다": ["것이다", "서술격 조사 '이다'는 앞말에 붙여 씁니다."],
-      "닥달": ["닦달", ""],
-      "끼여들": ["끼어들", ""],
-      "성취률": ["성취율", ""],
-      "이수률": ["이수율", ""],
-      "깊숙히": ["깊숙이", ""],
-      "나날히": ["나날이", ""],
-      "왠걸": ["웬걸", ""],
-      "뇌졸증": ["뇌졸중", ""],
-      "구렛나루": ["구레나룻", ""],
-      "뒤치닥거리": ["뒤치다꺼리", ""],
-      "참가률": ["참가율", ""],
-      "감소률": ["감소율", ""],
-      "선호률": ["선호율", ""],
-      "출연률": ["출연율", ""],
-      "실업율": ["실업률", ""],
-      "참석율": ["참석률", ""],
-      "향상율": ["향상률", ""],
-      "오답율": ["오답률", ""],
-      "경쟁율": ["경쟁률", ""],
-      "시청율": ["시청률", ""],
-      "적중율": ["적중률", ""],
-      "득점율": ["득점률", ""],
-      "완성율": ["완성률", ""],
+      "닥달": ["닦달", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "끼여들": ["끼어들", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "성취률": ["성취율", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "이수률": ["이수율", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "깊숙히": ["깊숙이", "부사의 끝음절이 분명히 '이'로만 소리 나는 것은 '-이'로 적습니다(한글 맞춤법 제51항)."],
+      "나날히": ["나날이", "부사의 끝음절이 분명히 '이'로만 소리 나는 것은 '-이'로 적습니다(한글 맞춤법 제51항)."],
+      "왠걸": ["웬걸", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "뇌졸증": ["뇌졸중", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "구렛나루": ["구레나룻", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "뒤치닥거리": ["뒤치다꺼리", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "참가률": ["참가율", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "감소률": ["감소율", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "선호률": ["선호율", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "출연률": ["출연율", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "실업율": ["실업률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "참석율": ["참석률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "향상율": ["향상률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "오답율": ["오답률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "경쟁율": ["경쟁률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "시청율": ["시청률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "적중율": ["적중률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "득점율": ["득점률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
+      "완성율": ["완성률", "모음이나 ㄴ 받침 뒤에서는 '율', 그 밖의 받침 뒤에서는 '률'로 적습니다(한글 맞춤법 제11항)."],
       "세스템": ["시스템", "'시스템(system)'의 오타입니다. 외래어 표기법상 '시스템'이 맞습니다."],
       "시스탬": ["시스템", "'시스템(system)'의 오타입니다. 외래어 표기법상 '시스템'이 맞습니다."],
       "비급혀": ["비급여", "'비급여(非給與)'의 오타입니다."],
@@ -3941,49 +3965,49 @@
       "취야점": ["취약점", "'취약점(脆弱點)'의 오타입니다."],
       "환경 오엽": ["환경 오염", "'오염(汚染)'의 오타입니다."],
       "오엽 물질": ["오염 물질", "'오염(汚染)'의 오타입니다."],
-      "파트너쉽": ["파트너십", ""],
-      "로보트": ["로봇", ""],
-      "악세사리": ["액세서리", ""],
-      "악세서리": ["액세서리", ""],
-      "플래쉬": ["플래시", ""],
-      "스케쥴": ["스케줄", ""],
-      "바베큐": ["바비큐", ""],
-      "쥬스": ["주스", ""],
-      "넌센스": ["난센스", ""],
-      "리모콘": ["리모컨", ""],
-      "밧데리": ["배터리", ""],
-      "앙케이트": ["앙케트", ""],
-      "데뷰": ["데뷔", ""],
-      "까페": ["카페", ""],
-      "초콜렛": ["초콜릿", ""],
-      "쵸콜릿": ["초콜릿", ""],
-      "메뉴얼": ["매뉴얼", ""],
-      "레크레이션": ["레크리에이션", ""],
-      "에어콘": ["에어컨", ""],
-      "텔레비젼": ["텔레비전", ""],
-      "디지탈": ["디지털", ""],
-      "부페": ["뷔페", ""],
-      "컨셉트": ["콘셉트", ""],
-      "까스": ["가스", ""],
-      "담궈": ["담가", ""],
-      "담궜": ["담갔", ""],
-      "잠궈": ["잠가", ""],
-      "잠궜": ["잠갔", ""],
-      "치뤄": ["치러", ""],
-      "삼가해": ["삼가", ""],
-      "찌게": ["찌개", ""],
-      "육계장": ["육개장", ""],
-      "옛부터": ["예부터", ""],
-      "우뢰": ["우레", ""],
-      "윗층": ["위층", ""],
-      "웃도리": ["윗도리", ""],
-      "아뭏든": ["아무튼", ""],
-      "떡볶기": ["떡볶이", ""],
-      "꾸준이": ["꾸준히", ""],
-      "솔직이": ["솔직히", ""],
-      "나란이": ["나란히", ""],
-      "각별이": ["각별히", ""],
-      "간곡이": ["간곡히", ""],
+      "파트너쉽": ["파트너십", "외래어 표기법에 따른 표기입니다."],
+      "로보트": ["로봇", "외래어 표기법에 따른 표기입니다."],
+      "악세사리": ["액세서리", "외래어 표기법에 따른 표기입니다."],
+      "악세서리": ["액세서리", "외래어 표기법에 따른 표기입니다."],
+      "플래쉬": ["플래시", "외래어 표기법에 따른 표기입니다."],
+      "스케쥴": ["스케줄", "외래어 표기법에 따른 표기입니다."],
+      "바베큐": ["바비큐", "외래어 표기법에 따른 표기입니다."],
+      "쥬스": ["주스", "외래어 표기법에 따른 표기입니다."],
+      "넌센스": ["난센스", "외래어 표기법에 따른 표기입니다."],
+      "리모콘": ["리모컨", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "밧데리": ["배터리", "외래어 표기법에 따른 표기입니다."],
+      "앙케이트": ["앙케트", "외래어 표기법에 따른 표기입니다."],
+      "데뷰": ["데뷔", "외래어 표기법에 따른 표기입니다."],
+      "까페": ["카페", "외래어 표기법에 따른 표기입니다."],
+      "초콜렛": ["초콜릿", "외래어 표기법에 따른 표기입니다."],
+      "쵸콜릿": ["초콜릿", "외래어 표기법에 따른 표기입니다."],
+      "메뉴얼": ["매뉴얼", "외래어 표기법에 따른 표기입니다."],
+      "레크레이션": ["레크리에이션", "외래어 표기법에 따른 표기입니다."],
+      "에어콘": ["에어컨", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "텔레비젼": ["텔레비전", "외래어 표기법에 따른 표기입니다."],
+      "디지탈": ["디지털", "외래어 표기법에 따른 표기입니다."],
+      "부페": ["뷔페", "외래어 표기법에 따른 표기입니다."],
+      "컨셉트": ["콘셉트", "외래어 표기법에 따른 표기입니다."],
+      "까스": ["가스", "외래어 표기법에 따른 표기입니다."],
+      "담궈": ["담가", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "담궜": ["담갔", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "잠궈": ["잠가", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "잠궜": ["잠갔", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "치뤄": ["치러", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "삼가해": ["삼가", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "찌게": ["찌개", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "육계장": ["육개장", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "옛부터": ["예부터", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "우뢰": ["우레", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "윗층": ["위층", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "웃도리": ["윗도리", "고유어가 포함된 합성어에서 뒷말 첫소리가 된소리로 나면 사이시옷을 받쳐 적습니다(한글 맞춤법 제30항)."],
+      "아뭏든": ["아무튼", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "떡볶기": ["떡볶이", "표준어 규정·한글 맞춤법에 따른 올바른 표기입니다."],
+      "꾸준이": ["꾸준히", "'-하다'가 붙는 어근 뒤에서 '히'로 소리 나는 부사는 '-히'로 적습니다(한글 맞춤법 제51항)."],
+      "솔직이": ["솔직히", "'-하다'가 붙는 어근 뒤에서 '히'로 소리 나는 부사는 '-히'로 적습니다(한글 맞춤법 제51항)."],
+      "나란이": ["나란히", "'-하다'가 붙는 어근 뒤에서 '히'로 소리 나는 부사는 '-히'로 적습니다(한글 맞춤법 제51항)."],
+      "각별이": ["각별히", "'-하다'가 붙는 어근 뒤에서 '히'로 소리 나는 부사는 '-히'로 적습니다(한글 맞춤법 제51항)."],
+      "간곡이": ["간곡히", "'-하다'가 붙는 어근 뒤에서 '히'로 소리 나는 부사는 '-히'로 적습니다(한글 맞춤법 제51항)."],
     };
     // 동형어 오탐 방지 게이트 — false를 반환하면 해당 위치는 맞춤법 오류로 보지 않음
     const SPELL_GATES = {
@@ -4139,7 +4163,7 @@
           msg: issueMsg
         };
 
-        if (!isCritical && cleanAlt !== "기재 불가") {
+        if (getBannedReplacement(match.word, match.alt) !== null) {
           issue.replaceAction = {
             target: match.word,
             suggested: cleanAlt
@@ -4172,6 +4196,17 @@
           bar.style.cssText = "background-color: rgba(14,165,233,0.12); border-left: 4px solid #0ea5e9; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;";
           bar.innerHTML = `<span style="font-weight:700;">🔤 맞춤법 오류 ${spellCount}건</span>`
             + `<button class="issue-replace-btn" style="background-color:#0ea5e9;" onclick="fixAllSpelling()">✨ 맞춤법 모두 교정</button>`;
+          issueList.appendChild(bar);
+        }
+
+        // 자동 대체가 가능한 금지어가 2종류 이상이면 '대체어 모두 적용' 버튼 제공
+        const replaceTargets = new Set(issues.filter(i => i.replaceAction).map(i => i.replaceAction.target));
+        if (replaceTargets.size >= 2) {
+          const bar = document.createElement("div");
+          bar.className = "issue-item warning";
+          bar.style.cssText = "background-color: rgba(239,68,68,0.08); border-left: 4px solid #ef4444; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;";
+          bar.innerHTML = `<span style="font-weight:700;">🔁 자동 대체 가능한 금지어 ${replaceTargets.size}종</span>`
+            + `<button class="issue-replace-btn" style="background-color:#ef4444;" onclick="fixAllBanned()">✨ 대체어 모두 적용</button>`;
           issueList.appendChild(bar);
         }
 
@@ -4245,7 +4280,8 @@
       const fixes = new Map();
       findSpellingMatches(field.value).forEach(m => { if (!fixes.has(m.wrong)) fixes.set(m.wrong, m.right); });
       let text = field.value;
-      fixes.forEach((right, wrong) => { text = replaceValidOccurrences(text, wrong, right); });
+      // 긴 표기부터 고쳐야 '안되요'가 '안돼요'로 잘못 바뀌지 않는다
+      [...fixes.entries()].sort((a, b) => b[0].length - a[0].length).forEach(([wrong, right]) => { text = replaceValidOccurrences(text, wrong, right); });
       field.value = text;
       if (activeModal) {
         triggerModalAnalysis();
@@ -4271,6 +4307,26 @@
     };
 
     // 금지어(기재 불가) 표현을 본문에서 삭제하고 공백을 정리한다.
+    // 자동 대체가 허용된 금지어를 한 번에 대체어로 바꾼다. 위치 검사는 replaceValidOccurrences를 그대로 쓴다.
+    window.fixAllBanned = function() {
+      const activeModal = document.getElementById("modal-overlay").classList.contains("active");
+      const field = activeModal ? document.getElementById("modal-textarea") : document.getElementById("editor");
+      const fixes = new Map();
+      findBannedMatches(field.value).forEach(m => {
+        const rep = getBannedReplacement(m.word, BANNED_WORDS[m.banned]);
+        if (rep !== null && !fixes.has(m.word)) fixes.set(m.word, rep);
+      });
+      let text = field.value;
+      [...fixes.entries()].sort((a, b) => b[0].length - a[0].length).forEach(([word, rep]) => { text = replaceValidOccurrences(text, word, rep); });
+      field.value = text;
+      if (activeModal) {
+        triggerModalAnalysis();
+      } else {
+        saveCurrentText();
+        triggerAnalysis();
+      }
+    };
+
     window.deleteBannedWord = function(target) {
       const tidy = s => replaceValidOccurrences(s, target, "")
         .replace(/[ \t]{2,}/g, " ")
@@ -6500,18 +6556,24 @@
         });
       });
 
+      const libSearch = document.getElementById("lib-search");
+      if (libSearch) libSearch.addEventListener("input", () => renderLibrary());
+
       renderLibrary();
     }
 
+    var libCurrentCat = "all";
     function renderLibrary(filterCat) {
       const container = document.getElementById("lib-grid-container");
       container.innerHTML = "";
-      const cat = filterCat || "all";
+      if (filterCat) libCurrentCat = filterCat;
+      const cat = libCurrentCat;
+      const q = (document.getElementById("lib-search")?.value || "").trim().toLowerCase();
 
-      const filtered = cat === "all" ? LIBRARY_FILES : LIBRARY_FILES.filter(f => f.cat === cat);
+      const filtered = LIBRARY_FILES.filter(f => (cat === "all" || f.cat === cat) && (!q || `${f.title} ${f.desc}`.toLowerCase().includes(q)));
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div style="padding: 32px; text-align: center; color: var(--text-muted);">해당 카테고리에 자료가 없습니다.</div>`;
+        container.innerHTML = `<div style="padding: 32px; text-align: center; color: var(--text-muted);">${q ? "검색 결과가 없습니다." : "해당 카테고리에 자료가 없습니다."}</div>`;
         return;
       }
 
