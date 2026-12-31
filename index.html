@@ -1104,6 +1104,18 @@
     }
 
     /* Dict Table Styling */
+    .dict-copy-btn {
+      margin-left: 8px;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
     .chip-filter {
       display: flex;
       gap: 8px;
@@ -1644,6 +1656,7 @@
           </div>
 
           <button id="excel-export-btn" class="lib-btn" style="width: 100%; background-color: var(--success);" disabled>📥 점검 리포트 다운로드</button>
+          <button id="excel-export-issues-btn" class="lib-btn" style="width: 100%; margin-top: 8px; background-color: #f59e0b;" disabled>⚠️ 문제 있는 학생만 다운로드</button>
         </div>
 
         <!-- Result Card -->
@@ -1769,6 +1782,7 @@
           </div>
 
           <button id="excel-subject-export-btn" class="lib-btn" style="width: 100%; background-color: var(--success);" disabled>📥 점검 리포트 다운로드</button>
+          <button id="excel-subject-export-issues-btn" class="lib-btn" style="width: 100%; margin-top: 8px; background-color: #f59e0b;" disabled>⚠️ 문제 있는 학생만 다운로드</button>
         </div>
 
         <!-- Result Card -->
@@ -4399,7 +4413,8 @@
       });
 
       document.getElementById("excel-template-btn").addEventListener("click", downloadExcelTemplate);
-      document.getElementById("excel-export-btn").addEventListener("click", exportInspectionReport);
+      document.getElementById("excel-export-btn").addEventListener("click", () => exportInspectionReport(false));
+      document.getElementById("excel-export-issues-btn").addEventListener("click", () => exportInspectionReport(true));
 
       // Modal buttons
       document.getElementById("modal-close-btn").addEventListener("click", closeModal);
@@ -4433,7 +4448,8 @@
         });
 
         document.getElementById("excel-subject-template-btn").addEventListener("click", downloadExcelSubjectTemplate);
-        document.getElementById("excel-subject-export-btn").addEventListener("click", () => exportInspectionReport(true));
+        document.getElementById("excel-subject-export-btn").addEventListener("click", () => exportInspectionReport(false));
+        document.getElementById("excel-subject-export-issues-btn").addEventListener("click", () => exportInspectionReport(true));
       }
 
       // Populate Subject Dropdown based on Grade
@@ -5647,6 +5663,7 @@
 
         runBatchInspection();
         document.getElementById("excel-export-btn").disabled = false;
+        document.getElementById("excel-export-issues-btn").disabled = false;
       };
       reader.readAsArrayBuffer(file);
     }
@@ -5852,11 +5869,16 @@
       else runBatchInspection();
     }
 
-    function exportInspectionReport() {
-      if (excelData.length === 0) return;
-      
+    // onlyIssues=true이면 '오류' 또는 '주의' 학생만 내보낸다.
+    function exportInspectionReport(onlyIssues) {
+      const source = onlyIssues === true ? excelData.filter(row => row.status && row.status !== "정상") : excelData;
+      if (source.length === 0) {
+        alert(onlyIssues === true ? "문제(오류·주의)로 표시된 학생이 없습니다." : "내보낼 점검 결과가 없습니다.");
+        return;
+      }
+
       const wb = XLSX.utils.book_new();
-      const reportRows = excelData.map(row => {
+      const reportRows = source.map(row => {
         return {
           "학년": row.grade,
           "반": row.classNum,
@@ -5871,7 +5893,8 @@
 
       const ws = XLSX.utils.json_to_sheet(reportRows);
       XLSX.utils.book_append_sheet(wb, ws, "점검리포트");
-      XLSX.writeFile(wb, `[결과]생기부_점검리포트_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      const prefix = onlyIssues === true ? "[문제학생]" : "[결과]";
+      XLSX.writeFile(wb, `${prefix}생기부_점검리포트_${new Date().toISOString().slice(0, 10)}.xlsx`);
     }
 
     /* ==========================================================================
@@ -6559,6 +6582,28 @@
       const cleanAlt = BANNED_WORDS[key].split("|")[0];
       return ["대회", "수상", "특허", "논문", "어학연수", "부모", "기재 불가"].some(k => key.includes(k) || cleanAlt.includes(k));
     }
+    // 권장 대체표현을 클립보드에 복사한다(클립보드를 쓸 수 없으면 실패 문구를 보여 준다)
+    window.copyDictAlt = async function(btn) {
+      const text = btn.dataset.copy;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (e) {
+        // 클립보드 API를 쓸 수 없을 때(포커스 없음 등) 임시 입력칸으로 복사한다
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      btn.textContent = copied ? "✓ 복사됨" : "복사 실패";
+      setTimeout(() => { btn.textContent = "📋 복사"; }, 1200);
+    };
+
     window.setDictCategory = function(btn) {
       dictCat = btn.dataset.cat;
       btn.parentElement.querySelectorAll("button").forEach(b => b.classList.toggle("active", b === btn));
@@ -6595,6 +6640,7 @@
           <td style="font-weight: 700;">${key}</td>
           <td class="dict-alt">
             <strong style="color: var(--text-main); font-size: 14px;">${cleanAlt}</strong>
+            <button class="dict-copy-btn" data-copy="${escapeHtmlText(cleanAlt)}" onclick="copyDictAlt(this)">📋 복사</button>
             ${explanation ? `<div style="font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.4;">💡 ${explanation}</div>` : ""}
           </td>
         `;
@@ -6791,6 +6837,7 @@
 
         runSubjectBatchInspection();
         document.getElementById("excel-subject-export-btn").disabled = false;
+        document.getElementById("excel-subject-export-issues-btn").disabled = false;
       };
       reader.readAsArrayBuffer(file);
     }
