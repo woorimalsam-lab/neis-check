@@ -1123,6 +1123,19 @@
       margin-bottom: 10px;
     }
 
+    .batch-search {
+      flex: 1 1 220px;
+      min-width: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      outline: none;
+    }
+    .batch-search:focus { border-color: #0ea5e9; }
+
     .dict-search {
       width: 100%;
       background-color: var(--bg-input);
@@ -1475,7 +1488,7 @@
     </div>
 
     <div class="sidebar-footer">
-      <div>Ver 2.11.0 (문제 학생 리포트 · 대체표현 복사)</div>
+      <div>Ver 2.12.0 (학생 검색 · 교과 결과 필터)</div>
       <div style="margin-top: 4px;">교사용</div>
       <div class="made-by" style="margin-top: 8px; color: var(--text-muted); font-size: 10px; font-weight: 600;">Made by 심원고 김수연</div>
       <div style="margin-top: 2px; color: var(--text-faint); font-size: 10px; font-weight: 600;">woorimalsam@gmail.com</div>
@@ -1686,17 +1699,12 @@
           <!-- Data Grid Table -->
           <div>
             <h4 style="font-size: 14px; color: var(--text-muted); margin-bottom: 8px;">📋 점검 결과 목록</h4>
-            <div class="chip-filter" data-tbody="excel-subject-grid-tbody" data-current="all">
-              <button class="lib-filter-btn active" data-state="all" onclick="setBatchFilter(this)">전체</button>
-              <button class="lib-filter-btn" data-state="danger" onclick="setBatchFilter(this)">🚨 오류만</button>
-              <button class="lib-filter-btn" data-state="warning" onclick="setBatchFilter(this)">⚠️ 주의만</button>
-              <button class="lib-filter-btn" data-state="success" onclick="setBatchFilter(this)">✅ 정상만</button>
-            </div>
             <div class="chip-filter" data-tbody="excel-grid-tbody" data-current="all">
               <button class="lib-filter-btn active" data-state="all" onclick="setBatchFilter(this)">전체</button>
               <button class="lib-filter-btn" data-state="danger" onclick="setBatchFilter(this)">🚨 오류만</button>
               <button class="lib-filter-btn" data-state="warning" onclick="setBatchFilter(this)">⚠️ 주의만</button>
               <button class="lib-filter-btn" data-state="success" onclick="setBatchFilter(this)">✅ 정상만</button>
+              <input type="search" class="batch-search" placeholder="이름 또는 학번(예: 홍길동, 1-2-3)으로 검색" aria-label="학생 검색" oninput="setBatchSearch(this)">
             </div>
             <div class="grid-table-wrapper">
               <table class="grid-table">
@@ -1810,6 +1818,13 @@
 
           <div>
             <h4 style="font-size: 14px; color: var(--text-muted); margin-bottom: 8px;">📋 점검 결과 목록</h4>
+            <div class="chip-filter" data-tbody="excel-subject-grid-tbody" data-current="all">
+              <button class="lib-filter-btn active" data-state="all" onclick="setBatchFilter(this)">전체</button>
+              <button class="lib-filter-btn" data-state="danger" onclick="setBatchFilter(this)">🚨 오류만</button>
+              <button class="lib-filter-btn" data-state="warning" onclick="setBatchFilter(this)">⚠️ 주의만</button>
+              <button class="lib-filter-btn" data-state="success" onclick="setBatchFilter(this)">✅ 정상만</button>
+              <input type="search" class="batch-search" placeholder="이름 또는 학번(예: 홍길동, 1-2-3)으로 검색" aria-label="학생 검색" oninput="setBatchSearch(this)">
+            </div>
             <div class="grid-table-wrapper">
               <table class="grid-table">
                 <thead>
@@ -5668,16 +5683,25 @@
       reader.readAsArrayBuffer(file);
     }
 
-    // 점검 결과 표를 상태(오류·주의·정상)별로 거른다. 행과 그 아래 본문 행을 함께 보이거나 숨긴다.
+    // 점검 결과 표를 상태(오류·주의·정상)와 검색어(학번·이름)로 함께 거른다. 본문 행은 짝이 되는 행의 값을 따른다.
     function refreshBatchFilter(tbodyId) {
-      const bar = document.querySelector(`.chip-filter[data-tbody="${tbodyId}"]`);
+      const bar = document.querySelector('.chip-filter[data-tbody="' + tbodyId + '"]');
       const state = (bar && bar.dataset.current) || "all";
+      const query = ((bar && bar.dataset.query) || "").trim().toLowerCase();
       const tbody = document.getElementById(tbodyId);
       if (!tbody) return;
       tbody.querySelectorAll("tr[data-state]").forEach(tr => {
-        tr.style.display = (state === "all" || tr.dataset.state === state) ? "" : "none";
+        const stateOk = state === "all" || tr.dataset.state === state;
+        const searchOk = !query || (tr.dataset.search || "").includes(query);
+        tr.style.display = (stateOk && searchOk) ? "" : "none";
       });
     }
+
+    window.setBatchSearch = function(input) {
+      const bar = input.closest(".chip-filter");
+      bar.dataset.query = input.value;
+      refreshBatchFilter(bar.dataset.tbody);
+    };
 
     window.setBatchFilter = function(btn) {
       const bar = btn.closest(".chip-filter");
@@ -5797,6 +5821,7 @@
 
         const tr = document.createElement("tr");
         tr.dataset.state = statusClass;
+        tr.dataset.search = (String(row.grade || 1) + "-" + row.classNum + "-" + row.number + " " + (row.name || "")).toLowerCase();
         tr.innerHTML = `
           <td>${row.grade}-${row.classNum}-${row.number}</td>
           <td style="font-weight: 700;">${row.name}${rosterMsg}</td>
@@ -5813,6 +5838,7 @@
           const ctr = document.createElement("tr");
           ctr.className = "content-row";
           ctr.dataset.state = statusClass;
+          ctr.dataset.search = tr.dataset.search;
           ctr.innerHTML = `<td colspan="7"><div class="inspect-content">${buildHighlightedHTML(text)}</div></td>`;
           tbody.appendChild(ctr);
         }
@@ -6950,6 +6976,7 @@
 
         const tr = document.createElement("tr");
         tr.dataset.state = statusClass;
+        tr.dataset.search = (String(row.grade || 1) + "-" + row.classNum + "-" + row.number + " " + (row.name || "")).toLowerCase();
         tr.innerHTML = `
           <td>${row.grade || 1}-${row.classNum}-${row.number}</td>
           <td style="font-weight: 700;">${row.name}${rosterMsg}</td>
@@ -6966,6 +6993,7 @@
           const ctr = document.createElement("tr");
           ctr.className = "content-row";
           ctr.dataset.state = statusClass;
+          ctr.dataset.search = tr.dataset.search;
           ctr.innerHTML = `<td colspan="7"><div class="inspect-content">${buildHighlightedHTML(text)}</div></td>`;
           tbody.appendChild(ctr);
         }
